@@ -25,11 +25,47 @@ def test_only_the_battery_side_is_cut_for_the_battery() -> None:
     assert c.plate(-1).intersects(battery)
 
 
-def test_the_hand_holes_are_the_agreed_slots() -> None:
-    for hole in c.hand_holes():
-        y0, z0, y1, z1 = hole.bounds
-        assert round(y1 - y0, 1) == round(4.5 * c.INCH, 1)
-        assert round(z1 - z0, 1) == round(1.25 * c.INCH, 1)
+def test_one_hand_hold_a_plate_halfway_along_it_sized_for_a_large_hand() -> None:
+    (hole,) = c.hand_holes()
+    y0, z0, y1, z1 = hole.bounds
+    assert round(y1 - y0, 1) == round(5.0 * c.INCH, 1)
+    assert round(z1 - z0, 1) == round(1.5 * c.INCH, 1)
+    py0, _, py1, _ = c.plate(1).bounds
+    assert abs((y0 + y1) / 2 - (py0 + py1) / 2) < 0.1
+
+
+def test_a_plates_front_edge_is_at_the_intake_wheels_centres() -> None:
+    for side in (1, -1):
+        assert abs(c.plate(side).bounds[0] - c.ROBOT.intake_wheel_y) < 0.1
+
+
+def test_a_bolt_head_on_a_plate_stays_inside_the_robots_box() -> None:
+    assert c.plate_outer_x() + c.HEAD_ALLOWANCE <= c.ROBOT.wheel_outer_x
+
+
+def test_the_battery_has_20_mm_more_access_at_its_front_top_and_rear() -> None:
+    (y0, y1), (z0, z1) = c.ROBOT.battery_y, c.ROBOT.battery_z
+    cy0, cz0, cy1, cz1 = c.battery_cutout().bounds
+    a = c.CLEARANCE + 20.0
+    assert abs((y0 - cy0) - a) < 0.1 and abs((cy1 - y1) - a) < 0.1 and abs((cz1 - z1) - a) < 0.1
+    assert abs((z0 - cz0) - c.CLEARANCE) < 0.1
+
+
+def test_the_lower_rail_standoff_bolts_to_the_rails_bottom_row() -> None:
+    (lower,) = [b for b in c.blocks() if b.name == "lower rail standoff"]
+    assert {z for _, z in lower.bolts_robot} == {-16.0}
+
+
+def test_each_shaft_ends_inside_a_plate_with_its_bolt_hole() -> None:
+    corner = c.HEX / 2 / 0.8660254
+    for side in (1, -1):
+        p = c.plate(side)
+        for s in c.shafts():
+            end = Point(s.y, s.z).buffer(corner, quad_segs=6)
+            assert p.buffer(0.01).contains(
+                end.difference(Point(s.y, s.z).buffer(c.SHAFT_BOLT_HOLE))
+            )
+            assert not p.contains(Point(s.y, s.z))
 
 
 def test_the_holder_sits_above_the_battery_cutout_and_below_the_hand_holes() -> None:
@@ -74,3 +110,20 @@ def test_the_web_check_catches_a_thin_web() -> None:
     thin = box(0, 0, 100, 100).union(box(100, 45, 150, 50)).union(box(150, 0, 250, 100))
     opened = thin.buffer(-w, quad_segs=32).buffer(w, quad_segs=32)
     assert opened.symmetric_difference(thin).area > 5.0
+
+
+def _parts() -> list[tuple[str, tuple[tuple[float, float], ...]]]:
+    r = c.HEX / 2 / 0.8660254
+    xi = c.plate_inner_x()
+    out: list[tuple[str, tuple[tuple[float, float], ...]]] = [("sign holder", c.holder_box())]
+    out += [(b.name, (b.x, b.y, b.z)) for b in c.blocks()]
+    out += [(s.name, ((-xi, xi), (s.y - r, s.y + r), (s.z - r, s.z + r))) for s in c.shafts()]
+    return out
+
+
+def test_no_two_new_parts_overlap() -> None:
+    parts = _parts()
+    for i, (na, a) in enumerate(parts):
+        for nb, b in parts[i + 1 :]:
+            apart = any(a[k][1] <= b[k][0] or b[k][1] <= a[k][0] for k in range(3))
+            assert apart, f"{na} overlaps {nb}"

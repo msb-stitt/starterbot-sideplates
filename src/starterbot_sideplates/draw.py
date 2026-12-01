@@ -34,6 +34,7 @@ PLATE = "#1f77b4"
 PRINTED = "#2ca02c"
 HOLDER = "#ff7f0e"
 ROBOT_GREY = "#9a9a9a"
+STEEL = "#4d4d4d"
 HAND_ROOM = 40.0  # mm behind a hand hole's plate a hand needs clear
 
 Box3 = tuple[tuple[float, float], tuple[float, float], tuple[float, float]]
@@ -72,6 +73,28 @@ def slab_faces(shape: shapely.Geometry, x0: float, x1: float) -> list[NDArray[np
     return faces
 
 
+def hexagon(y: float, z: float) -> NDArray[np.float64]:
+    """A 1/2 in hex's corners in (y, z), its flats top and bottom."""
+    r = c.HEX / 2 / np.cos(np.pi / 6)
+    a = np.arange(6) * np.pi / 3
+    return np.column_stack([y + r * np.cos(a), z + r * np.sin(a)])
+
+
+def shaft_faces(s: c.Shaft) -> list[NDArray[np.float64]]:
+    """A shaft from one plate's inner face to the other's, as its hex prism."""
+    xi = c.plate_inner_x()
+    h = hexagon(s.y, s.z)
+    faces = [np.column_stack([np.full(6, x), h]) for x in (-xi, xi)]
+    for k in range(6):
+        (ya, za), (yb, zb) = h[k], h[(k + 1) % 6]
+        faces.append(np.array([[-xi, ya, za], [-xi, yb, zb], [xi, yb, zb], [xi, ya, za]]))
+    return faces
+
+
+def all_shaft_faces() -> list[NDArray[np.float64]]:
+    return [f for s in c.shafts() for f in shaft_faces(s)]
+
+
 def mirror(faces: Iterable[NDArray[np.float64]]) -> list[NDArray[np.float64]]:
     return [f * np.array([-1.0, 1.0, 1.0]) for f in faces]
 
@@ -94,7 +117,7 @@ def holder_faces(b: Box3, side: int) -> list[NDArray[np.float64]]:
 
 def side_parts(side: int) -> list[tuple[list[NDArray[np.float64]], str, float]]:
     """The new parts on one side, as (faces, colour, alpha)."""
-    xi, xo = c.plate_inner_x(), c.ROBOT.wheel_outer_x
+    xi, xo = c.plate_inner_x(), c.plate_outer_x()
     plate = slab_faces(c.plate(side), xi, xo)
     holder = holder_faces(c.holder_box(), 1)
     blocks = [f for b in c.blocks() for f in box_faces((b.x, b.y, b.z))]
@@ -171,6 +194,9 @@ def draw_side(
         )
     ax.fill(*np.array(c.plate(side).exterior.coords).T, color=PLATE, alpha=0.12)
     draw_outline(ax, c.plate(side), PLATE)
+    draw_fillet_edge(ax)
+    for s in c.shafts():
+        ax.fill(*hexagon(s.y, s.z).T, color=STEEL, alpha=0.8)
     if with_parts:
         _, (y0, y1), (z0, z1) = c.holder_box()
         ax.add_patch(plt.Rectangle((y0, z0), y1 - y0, z1 - z0, fill=False, ec=HOLDER, lw=1.4))
@@ -215,8 +241,15 @@ def draw_side(
     ax.set_title(title, fontsize=10)
 
 
+def draw_fillet_edge(ax: Axes) -> None:
+    """Where the hand hold's fillet meets the plate's outer face, dashed."""
+    for hole in c.hand_holes():
+        draw_outline(ax, hole.buffer(c.HAND_HOLE_FILLET, quad_segs=16), PLATE, lw=0.8, ls="--")
+
+
 def part_side(ax: Axes, shape: Polygon | shapely.Geometry, title: str) -> None:
     draw_outline(ax, shape, PLATE)
+    draw_fillet_edge(ax)
     ax.set_aspect("equal")
     ax.set_title(title, fontsize=10)
     ax.set_xlabel("y (mm)")
@@ -230,7 +263,7 @@ def interference(
     and for each hand hole, those within `HAND_ROOM` behind it."""
     pts = tris.reshape(-1, 3)
     who = np.repeat(owner, 3)
-    xi, xo = c.plate_inner_x(), c.ROBOT.wheel_outer_x
+    xi, xo = c.plate_inner_x(), c.plate_outer_x()
     lines = []
     for side in (1, -1):
         boxes: list[tuple[str, Box3]] = [("sign holder", c.holder_box())]
@@ -243,6 +276,14 @@ def interference(
                 inside &= (pts[:, k] > lo + 0.5) & (pts[:, k] < hi - 0.5)
             hit = sorted({names[i].split("/")[1] for i in np.unique(who[inside])})
             lines.append(f"side {side:+d} {name}: {', '.join(hit) if hit else 'clear'}")
+        if side > 0:
+            r = c.HEX / 2 / np.cos(np.pi / 6)
+            for s in c.shafts():
+                on = (np.abs(pts[:, 0]) < xi - 0.5) & (
+                    np.hypot(pts[:, 1] - s.y, pts[:, 2] - s.z) < r - 0.5
+                )
+                hit = sorted({names[i].split("/")[1] for i in np.unique(who[on])})
+                lines.append(f"{s.name}: {', '.join(hit) if hit else 'clear'}")
         x0, x1 = (xi, xo) if side > 0 else c.mirror_x((xi, xo))
         near = (pts[:, 0] > x0 + 0.5) & (pts[:, 0] < x1 - 0.5)
         idx = np.flatnonzero(near)
@@ -288,7 +329,7 @@ def draw_along(ax: Axes, tris: NDArray[np.float64], a: int, b: int, title: str) 
     ax.add_collection(
         PolyCollection(list(tris[:, :, [a, b]]), facecolor="#b0b0b0", edgecolor="none", alpha=0.5)
     )
-    xi, xo = c.plate_inner_x(), c.ROBOT.wheel_outer_x
+    xi, xo = c.plate_inner_x(), c.plate_outer_x()
     y0, z0, y1, z1 = c.plate(1).bounds
     for side in (1, -1):
         px = (xi, xo) if side > 0 else c.mirror_x((xi, xo))
@@ -298,6 +339,11 @@ def draw_along(ax: Axes, tris: NDArray[np.float64], a: int, b: int, title: str) 
         for blk in c.blocks():
             bx = blk.x if side > 0 else c.mirror_x(blk.x)
             boxes.append(((bx, blk.y, blk.z), PRINTED, "--", 0.5))
+        if side > 0:
+            r = c.HEX / 2 / np.cos(np.pi / 6)
+            for s in c.shafts():
+                box3 = ((-xi, xi), (s.y - r, s.y + r), (s.z - c.HEX / 2, s.z + c.HEX / 2))
+                boxes.append((box3, STEEL, "-", 0.8))
         for box3, colour, ls, alpha in boxes:
             (u0, u1), (v0, v1) = box3[a], box3[b]
             ax.add_patch(
@@ -344,7 +390,7 @@ def main(argv: list[str]) -> int:
     draw_side(fig.add_subplot(2, 2, 1), 1, tris, "Assembled, seen from +x: the battery side")
     draw_side(fig.add_subplot(2, 2, 2), -1, tris, "Assembled, seen from -x, drawn front at left")
     ax = ax3(fig, 2, 1, 2)
-    draw_3d(ax, tris, side_parts(1) + side_parts(-1))
+    draw_3d(ax, tris, side_parts(1) + side_parts(-1) + [(all_shaft_faces(), STEEL, 1.0)])
     ax.set_title("Assembled, 3D", fontsize=10)
     save(fig, out / "assembly.png")
 
@@ -353,7 +399,7 @@ def main(argv: list[str]) -> int:
     draw_along(fig.add_subplot(1, 2, 2), tris, 0, 1, "Assembled, top view, from +z")
     save(fig, out / "assembly-front-top.png")
 
-    xi, xo = c.plate_inner_x(), c.ROBOT.wheel_outer_x
+    xi, xo = c.plate_inner_x(), c.plate_outer_x()
     for side, name in ((1, "plate-battery-side"), (-1, "plate-other-side")):
         fig = plt.figure(figsize=(14, 5.5))
         part_side(fig.add_subplot(1, 2, 1), c.plate(side), f"{name}: side view, front at left")
@@ -405,6 +451,22 @@ def main(argv: list[str]) -> int:
         draw_3d(ax, None, [(box_faces((b.x, b.y, b.z)), PRINTED, 0.9)])
         ax.set_title(f"{b.name}: 3D, {b.x[1] - b.x[0]:.1f} mm long", fontsize=10)
         save(fig, out / f"{b.name.replace(' ', '-')}.png")
+
+    for sh in c.shafts():
+        fig = plt.figure(figsize=(12, 5))
+        ax2 = fig.add_subplot(1, 2, 1)
+        ax2.fill(*hexagon(sh.y, sh.z).T, color=STEEL, alpha=0.8)
+        ax2.add_patch(plt.Circle((sh.y, sh.z), 0.159 * c.INCH / 2, color="white"))
+        ax2.set_aspect("equal")
+        ax2.autoscale()
+        ax2.margins(0.5)
+        ax2.set_title(f"{sh.name}: end view, 1/2 in hex, tapped 10-32", fontsize=10)
+        ax2.set_xlabel("y (mm)")
+        ax2.set_ylabel("z (mm)")
+        ax = ax3(fig, 1, 2, 2)
+        draw_3d(ax, None, [(shaft_faces(sh), STEEL, 0.9)])
+        ax.set_title(f"{sh.name}: 3D, {2 * c.plate_inner_x():.1f} mm long", fontsize=10)
+        save(fig, out / f"{sh.name.replace(' ', '-')}.png")
     return 0
 
 
