@@ -143,6 +143,23 @@ class Studio:
         raise RuntimeError(f"no new part holds {inside}")
 
 
+APPEARANCE = "57f3fb8efa3416c06701d60c"  # the Appearance property's id in a part's metadata
+POLYCARBONATE = {"color": {"red": 200, "green": 225, "blue": 240}, "opacity": 60}  # of 255
+
+
+def set_appearance(page: Page, part_id: str, value: J) -> None:
+    """Give a part an appearance through its metadata, which has a quota of its own."""
+    res = osn.api(
+        page,
+        "POST",
+        f"/api/metadata/d/{DOC.did}/w/{DOC.wid}/e/{DOC.eid}/p/{part_id}",
+        {"properties": [{"propertyId": APPEARANCE, "value": value}]},
+    )
+    if not res["ok"]:
+        raise RuntimeError(f"appearance of {part_id} refused: {res['status']} {res['body']}")
+    log.info("appearance of %s set to %s", part_id, value)
+
+
 def one(found: list[fsq.Entity], what: str) -> fsq.Entity:
     if len(found) != 1:
         raise RuntimeError(f"{len(found)} entities for {what}")
@@ -932,6 +949,7 @@ def main(argv: list[str]) -> int:
         st.add(extrude_new("battery side plate", sid, "#plateT", True))
         plate = st.new_part((217.0, 0.0, 100.0))
         log.info("battery side plate %s, %s to %s", plate.id, plate.lo, plate.hi)
+        set_appearance(page, plate.id, POLYCARBONATE)  # clear, so the design shows through
         edges = plate_edges(st, plate.id, plate.hi[0])
         cid = st.add(plate_cutouts(fr, refs, plane, edges))
         st.add(extrude_remove("cut the plate's cutouts", cid, [plate.id], True))
