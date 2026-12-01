@@ -4,24 +4,31 @@
 
 Each part instance `hardware.dropped` names is removed from the assembly. Each remaining part
 loses its holes of up to `HOLE_MAX_DIAMETER_MM`, goBILDA's 4 mm pattern holes and 14 mm bores
-among them, by OpenCASCADE's defeaturing; a part whose defeaturing fails is kept whole and named
-in the report. The assembly's structure, names and colours are kept. The report gives the solid
-and face counts before and after.
+among them, by OpenCASCADE's defeaturing. Each part is defeatured in its own process, run as
+`--one IN.brep OUT.brep`, given `PART_SECONDS`; a part whose defeaturing fails or runs out of time
+is kept whole and named in the report. The assembly's structure, names and colours are kept. The
+report gives the solid and face counts before and after.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import os
+import subprocess
 import sys
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
+from OCP.BRep import BRep_Builder
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Defeaturing
+from OCP.BRepCheck import BRepCheck_Analyzer
 from OCP.BRepLProp import BRepLProp_SLProps
+from OCP.BRepTools import BRepTools
 from OCP.collections import Sequence_TDF_Label
 from OCP.GeomAbs import GeomAbs_Cylinder
 from OCP.IFSelect import IFSelect_RetDone
@@ -41,6 +48,7 @@ from starterbot_sideplates.hardware import dropped, part_number
 log = logging.getLogger(__name__)
 
 HOLE_MAX_DIAMETER_MM = 14.2
+PART_SECONDS = 120
 
 
 def _name(label: TDF_Label) -> str:
@@ -99,11 +107,15 @@ def _defeature(shape: TopoDS_Shape, faces: list[TopoDS_Face]) -> TopoDS_Shape | 
     tool.SetShape(shape)
     for f in faces:
         tool.AddFaceToRemove(f)
-    tool.SetRunParallel(True)
+    tool.SetRunParallel(False)
+    tool.SetToFillHistory(False)
     tool.Build()
-    if not tool.IsDone() or tool.HasErrors():
+    if not tool.IsDone():
         return None
-    return tool.Shape()
+    result = tool.Shape()
+    if not BRepCheck_Analyzer(result).IsValid():
+        return None
+    return result
 
 
 def _components(label: TDF_Label) -> list[tuple[TDF_Label, TDF_Label]]:
@@ -168,31 +180,48 @@ def simplify(src: Path, dst: Path) -> dict[str, Any]:
         prune(r)
     log.info("removed %d instances", sum(removed.values()))
 
-    failed: list[str] = []
-    holes_removed = 0
-    for i, label in enumerate(prototypes.values(), 1):
+    work = dst.parent / "parts"
+    work.mkdir(parents=True, exist_ok=True)
+    jobs = []
+    for label in prototypes.values():
         shape = XCAFDoc_ShapeTool.GetShape_s(label)
-        faces = _holes(shape)
-        if not faces:
-            continue
-        t1 = time.monotonic()
-        new = _defeature(shape, faces)
-        log.info(
-            "%d/%d %s: %d holes, %.1f s, %s",
-            i,
-            len(prototypes),
-            _name(label),
-            len(faces),
-            time.monotonic() - t1,
-            "failed" if new is None else "done",
-        )
-        if new is None:
-            failed.append(_name(label))
-            continue
-        tool.SetShape(label, new)
-        holes_removed += len(faces)
+        n = len(_holes(shape))
+        if n:
+            src_brep = work / f"{label.Tag()}.brep"
+            BRepTools.Write_s(shape, str(src_brep))
+            jobs.append((label, n, src_brep, work / f"{label.Tag()}-out.brep"))
+    log.info("%d of %d parts have holes; defeaturing them", len(jobs), len(prototypes))
+
+    def run(job: tuple[TDF_Label, int, Path, Path]) -> str:
+        _, _, a, b = job
+        try:
+            r = subprocess.run(
+                [sys.executable, "-m", "starterbot_sideplates.simplify", "--one", str(a), str(b)],
+                timeout=PART_SECONDS,
+                capture_output=True,
+                text=True,
+            )
+        except subprocess.TimeoutExpired:
+            return "timed out"
+        return "done" if r.returncode == 0 else "failed"
+
+    failed: dict[str, str] = {}
+    holes_removed = 0
+    with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
+        for i, (job, result) in enumerate(zip(jobs, pool.map(run, jobs), strict=True), 1):
+            label, n, _, out_brep = job
+            log.info("%d/%d %s: %d holes, %s", i, len(jobs), _name(label), n, result)
+            if result != "done":
+                failed[_name(label)] = result
+                continue
+            new = TopoDS_Shape()
+            if not BRepTools.Read_s(new, str(out_brep), BRep_Builder()):
+                failed[_name(label)] = "unreadable"
+                continue
+            tool.SetShape(label, new)
+            holes_removed += n
     tool.UpdateAssemblies()
-    log.info("defeatured %d parts, %d failed", len(prototypes) - len(failed), len(failed))
+    log.info("defeatured %d parts, %d kept whole", len(jobs) - len(failed), len(failed))
 
     after = {
         "solids": sum(_instances(r) for r in roots),
@@ -211,13 +240,30 @@ def simplify(src: Path, dst: Path) -> dict[str, Any]:
         "after": after,
         "removed_instances": dict(sorted(removed.items())),
         "hole_faces_removed_from_prototypes": holes_removed,
-        "defeaturing_failed": sorted(failed),
+        "kept_whole": dict(sorted(failed.items())),
+        "part_seconds": PART_SECONDS,
         "seconds": round(time.monotonic() - t0),
     }
 
 
+def one(src: Path, dst: Path) -> int:
+    """Defeature the part in `src`, a BRep file, into `dst`; non-zero if it fails."""
+    shape = TopoDS_Shape()
+    if not BRepTools.Read_s(shape, str(src), BRep_Builder()):
+        log.critical("could not read %s", src)
+        return 1
+    new = _defeature(shape, _holes(shape))
+    if new is None:
+        log.error("defeaturing failed for %s", src)
+        return 1
+    BRepTools.Write_s(new, str(dst))
+    return 0
+
+
 def main(argv: list[str]) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    if len(argv) == 3 and argv[0] == "--one":
+        return one(Path(argv[1]), Path(argv[2]))
     if len(argv) != 3:
         log.critical(
             "usage: python -m starterbot_sideplates.simplify SRC.step DST.step REPORT.json"

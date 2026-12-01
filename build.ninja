@@ -50,6 +50,10 @@ rule mesh
   command = uv run --group cad python -m starterbot_sideplates.mesh $in $out
   description = mesh $in
 
+rule compare
+  command = uv run python -m starterbot_sideplates.compare $in $out
+  description = draw the robot unsimplified and simplified
+
 rule draw
   command = uv run python -m starterbot_sideplates.draw $in build/concept && touch $out
   description = draw the concept sketches
@@ -65,8 +69,14 @@ build build/starterbot-simplified.step: simplify media/cad/3200-2627-0004.step $
 build build/robot-mesh.npz: mesh build/starterbot-simplified.step $
     | src/starterbot_sideplates/mesh.py src/starterbot_sideplates/step.py
 
+build build/robot-full-mesh.npz: mesh media/cad/3200-2627-0004.step $
+    | src/starterbot_sideplates/mesh.py src/starterbot_sideplates/step.py
+
+build build/compare.png: compare build/robot-full-mesh.npz build/robot-mesh.npz $
+    | src/starterbot_sideplates/compare.py src/starterbot_sideplates/draw.py
+
 build build/concept/done: draw build/robot-mesh.npz $
     | src/starterbot_sideplates/draw.py src/starterbot_sideplates/concept.py
 
-build robot: phony build/robot-mesh.npz
+build robot: phony build/robot-mesh.npz build/compare.png
 build concept: phony build/concept/done

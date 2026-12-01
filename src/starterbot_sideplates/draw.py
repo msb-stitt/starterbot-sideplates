@@ -34,6 +34,7 @@ PLATE = "#1f77b4"
 PRINTED = "#2ca02c"
 HOLDER = "#ff7f0e"
 ROBOT_GREY = "#9a9a9a"
+HAND_ROOM = 40.0  # mm behind a hand hole's plate a hand needs clear
 
 Box3 = tuple[tuple[float, float], tuple[float, float], tuple[float, float]]
 
@@ -225,7 +226,8 @@ def part_side(ax: Axes, shape: Polygon | shapely.Geometry, title: str) -> None:
 def interference(
     tris: NDArray[np.float64], names: list[str], owner: NDArray[np.int64]
 ) -> list[str]:
-    """For each new part, the robot's solids with a vertex inside it, 0.5 mm in from its faces."""
+    """For each new part, the robot's solids with a vertex inside it, 0.5 mm in from its faces;
+    and for each hand hole, those within `HAND_ROOM` behind it."""
     pts = tris.reshape(-1, 3)
     who = np.repeat(owner, 3)
     xi, xo = c.plate_inner_x(), c.ROBOT.wheel_outer_x
@@ -251,6 +253,19 @@ def interference(
             if plate.contains(shapely.Point(pts[i, 1], pts[i, 2]))
         }
         lines.append(f"side {side:+d} plate: {', '.join(sorted(hit_set)) if hit_set else 'clear'}")
+        for k, hole in enumerate(c.hand_holes(), 1):
+            y0, z0, y1, z1 = hole.bounds
+            behind = (
+                (pts[:, 0] * side > xi - HAND_ROOM)
+                & (pts[:, 0] * side < xi)
+                & (pts[:, 1] > y0)
+                & (pts[:, 1] < y1)
+                & (pts[:, 2] > z0)
+                & (pts[:, 2] < z1)
+            )
+            hit = sorted({names[i].split("/")[1] for i in np.unique(who[behind])})
+            room = ", ".join(hit) if hit else "clear"
+            lines.append(f"side {side:+d} hand hole {k}, {HAND_ROOM:.0f} mm behind: {room}")
     return lines
 
 

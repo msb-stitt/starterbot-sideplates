@@ -43,7 +43,6 @@ class Robot:
     upright_y: tuple[float, float] = (64.0, 112.0)
     battery_y: tuple[float, float] = (-38.3, 86.3)  # the battery, 3100-0012-0020, on the +x rail
     battery_z: tuple[float, float] = (32.0, 79.8)
-    centre_y: float = -31.9  # the solids' volume-weighted centre, a stand-in for the mass centre
 
 
 ROBOT = Robot()
@@ -63,7 +62,6 @@ HOLDER = (196.8, 101.4, 12.5)
 PLATE_Z = (-24.0, 280.0)
 HOLDER_Z0 = 95.0
 HAND_HOLE_Z = 240.0
-HAND_HOLE_SPACING = 220.0
 
 
 @dataclass(frozen=True)
@@ -103,10 +101,14 @@ def battery_cutout() -> BaseGeometry:
     return box(y0 - c + r, z0 - c + r, y1 + c - r, z1 + c - r).buffer(r, quad_segs=8)
 
 
+def plate_middle_y() -> float:
+    """Halfway along the plate, front to back."""
+    return (ROBOT.front_y + ROBOT.rear_y) / 2
+
+
 def hand_holes() -> list[BaseGeometry]:
-    cy = ROBOT.centre_y
-    d = HAND_HOLE_SPACING / 2
-    return [_slot(cy - d, HAND_HOLE_Z, *HAND_HOLE), _slot(cy + d, HAND_HOLE_Z, *HAND_HOLE)]
+    """One hand hold a plate, halfway along it and near its top."""
+    return [_slot(plate_middle_y(), HAND_HOLE_Z, *HAND_HOLE)]
 
 
 def plate(side: int) -> BaseGeometry:
@@ -134,7 +136,7 @@ def round_corners(shape: BaseGeometry) -> BaseGeometry:
 def holder_box() -> tuple[tuple[float, float], tuple[float, float], tuple[float, float]]:
     """The sign holder's box on the +x side, (x, y, z) ranges: against the plate's inner face."""
     length, height, depth = HOLDER
-    cy = ROBOT.centre_y
+    cy = plate_middle_y()
     xi = plate_inner_x()
     return (xi - depth, xi), (cy - length / 2, cy + length / 2), (HOLDER_Z0, HOLDER_Z0 + height)
 
