@@ -22,3 +22,15 @@ def test_structure_motors_wheels_and_the_battery_strap_are_kept() -> None:
     assert not dropped("3100-0012-0020:1")
     assert not dropped("2909-0102-0250 (Installed_1209-0001-0001):1")
     assert not dropped("Hardware:1")
+    assert not dropped("RollerCore:3")
+    assert not dropped("H25T Spline:1")
+    assert not dropped("5103 Gearbox Shaft (Simple):1")
+
+
+def test_other_makers_pins_and_screws_are_dropped_by_name() -> None:
+    assert dropped("Pin:7")
+    assert dropped("Pin (1):2")
+    assert dropped("Screw:3")
+    assert dropped("5103 Gearbox Barrel Screw (M3 x 8mm length Flat Head)_92010A118:4")
+    assert dropped("99461A915_Phillips Rounded Head Thread-Forming Screws (1):1")
+    assert dropped("screw:2")

@@ -8,6 +8,8 @@ Something seen only through a gap narrower than a cell counts as hidden.
 
 from __future__ import annotations
 
+from collections import Counter
+
 import numpy as np
 from numpy.typing import NDArray
 
@@ -91,3 +93,18 @@ def visible(meshes: list[Mesh], cell: float = CELL_MM, spacing: float = SPACING_
         first = order[np.r_[True, key[order][1:] != key[order][:-1]]]
         seen.update(int(i) for i in np.unique(who[first]))
     return seen
+
+
+def removable(
+    occurrences: Counter[str], hidden: dict[str, Counter[str]], reach: Counter[str]
+) -> set[str]:
+    """The components hidden at every place the robot holds them.
+
+    `occurrences` counts each component's places in the robot; `hidden[d]` counts the places
+    within assembly `d` where each is hidden; `reach` counts the places the robot holds each `d`.
+    A component inside a shared sub-assembly is removed only when every copy of it is hidden."""
+    got: Counter[str] = Counter()
+    for d, h in hidden.items():
+        for c, n in h.items():
+            got[c] += n * reach[d]
+    return {c for c, n in got.items() if n == occurrences[c]}

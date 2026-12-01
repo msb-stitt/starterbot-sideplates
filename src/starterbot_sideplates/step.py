@@ -62,8 +62,10 @@ def _name(label: TDF_Label) -> str:
     return "?"
 
 
-def _triangulate(shape: TopoDS_Shape) -> tuple[NDArray[np.float64], NDArray[np.int64]]:
-    BRepMesh_IncrementalMesh(shape, LINEAR_MM, False, ANGULAR_RAD, True)
+def _triangulate(
+    shape: TopoDS_Shape, linear: float = LINEAR_MM, angular: float = ANGULAR_RAD
+) -> tuple[NDArray[np.float64], NDArray[np.int64]]:
+    BRepMesh_IncrementalMesh(shape, linear, False, angular, True)
     verts: list[tuple[float, float, float]] = []
     tris: list[tuple[int, int, int]] = []
     exp = TopExp_Explorer(shape, TopAbs_FACE)

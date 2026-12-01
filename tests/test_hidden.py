@@ -53,3 +53,18 @@ def test_a_solid_seen_through_an_open_side_is_kept() -> None:
 def test_a_long_thin_triangle_takes_points_for_its_area_not_its_length() -> None:
     v = np.array([[0.0, 0.0, 0.0], [300.0, 0.0, 0.0], [300.0, 0.5, 0.0]])
     assert len(sample(v, np.array([[0, 1, 2]]), 0.3)) < 3 * 1000 * 2
+
+
+def test_a_component_is_removable_only_where_every_copy_is_hidden() -> None:
+    from collections import Counter
+
+    from starterbot_sideplates.hidden import removable
+
+    # a wheel is held twice; its roller's race is hidden in 15 of its 22 places, its shim in
+    # all 22; a motor is held 5 times, its shaft hidden in each.
+    occurrences = Counter({"race": 44, "shim": 44, "shaft": 5})
+    hidden = {"wheel": Counter({"race": 15, "shim": 22}), "motor": Counter({"shaft": 1})}
+    reach = Counter({"wheel": 2, "motor": 5})
+    assert removable(occurrences, hidden, reach) == {"shim", "shaft"}
+    # the shaft also used outside the motor stays
+    assert removable(Counter({"race": 44, "shim": 44, "shaft": 6}), hidden, reach) == {"shim"}
