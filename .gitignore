@@ -1,0 +1,17 @@
+# The environment uv makes from uv.lock
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ninja build state
+.ninja_log
+.ninja_deps
+
+# CAD downloads, the models made from them, and videos stay out of git.
+/media/
+/models/
+
+# macOS
+.DS_Store
