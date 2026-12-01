@@ -35,8 +35,8 @@ default check
 
 # `ninja robot` fetches goBILDA's StarterBot STEP into media/cad/, checks its hash, and writes the
 # simplified copy and its report into build/, with its meshes for drawing. `ninja concept` draws
-# the concept sketches into build/concept/. None of it is in git: no licence for the STEP was
-# found.
+# the concept sketches into build/concept/, over the unsimplified robot's meshes. None of it is
+# in git: no licence for the STEP was found.
 
 rule fetch
   command = mkdir -p media/cad && curl -fsSL $url -o $zip.part && echo "$sha256  $zip.part" | shasum -a 256 -c - && mv $zip.part $zip && unzip -o -q $zip -d media/cad && touch $out
@@ -75,7 +75,7 @@ build build/robot-full-mesh.npz: mesh media/cad/3200-2627-0004.step $
 build build/compare.png: compare build/robot-full-mesh.npz build/robot-mesh.npz $
     | src/starterbot_sideplates/compare.py src/starterbot_sideplates/draw.py
 
-build build/concept/done: draw build/robot-mesh.npz $
+build build/concept/done: draw build/robot-full-mesh.npz $
     | src/starterbot_sideplates/draw.py src/starterbot_sideplates/concept.py
 
 build robot: phony build/robot-mesh.npz build/compare.png

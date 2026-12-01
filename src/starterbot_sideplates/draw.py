@@ -352,6 +352,8 @@ def main(argv: list[str]) -> int:
         ax2.autoscale()
         ax2.margins(0.3)
         ax2.set_title(f"{b.name}: side view, the robot's holes it bolts to", fontsize=10)
+        ax2.set_xlabel("y (mm)")
+        ax2.set_ylabel("z (mm)")
         ax = ax3(fig, 1, 2, 2)
         draw_3d(ax, None, [(box_faces((b.x, b.y, b.z)), PRINTED, 0.9)])
         ax.set_title(f"{b.name}: 3D, {b.x[1] - b.x[0]:.1f} mm long", fontsize=10)
