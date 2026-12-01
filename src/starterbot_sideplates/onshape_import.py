@@ -1,11 +1,13 @@
 """Import a STEP into a private Onshape document, through the agent's signed-in browser.
 
-    python -m starterbot_sideplates.onshape_import STEP "DOCUMENT NAME" REPORT.json
+    python -m starterbot_sideplates.onshape_import STEP "DOCUMENT NAME" REPORT.json [--flatten]
 
 The document is found by name or created, private, as the browser's signed-in user. The STEP
 goes to `POST /api/translations/d/{did}/w/{wid}` as Onshape's Import & Export guide gives it,
 read 2026-12-01 at https://onshape-public.github.io/docs/api-adv/translation/, with its assembly
-kept: `flattenAssemblies=false` and `storeInDocument=true`. The file reaches the page through a
+kept: `flattenAssemblies=false` and `storeInDocument=true`. `--flatten` sends
+`flattenAssemblies=true` instead, which makes one Part Studio holding every part where the
+assembly places it, for parts to be designed against the robot. The file reaches the page through a
 file input added to it, set by `DOM.setFileInputFiles`, so the browser reads it from disk, and
 the upload is a `fetch` from inside the page, as `stickbot.onshape_session` makes every call. The
 translation is polled until `requestState` is `DONE` or `FAILED`, within `POLL_LIMIT_S`. The
@@ -53,7 +55,7 @@ def find_or_create(page: Page, name: str) -> tuple[str, str, bool]:
     return res["body"]["id"], res["body"]["defaultWorkspace"]["id"], True
 
 
-def upload(page: Page, did: str, wid: str, step: Path) -> dict[str, Any]:
+def upload(page: Page, did: str, wid: str, step: Path, flatten: bool) -> dict[str, Any]:
     """Post the STEP for translation; Onshape's first response."""
     page.evaluate(
         """(id) => {
@@ -78,11 +80,11 @@ def upload(page: Page, did: str, wid: str, step: Path) -> dict[str, Any]:
     if size != step.stat().st_size:
         raise RuntimeError(f"the browser holds {size} bytes of {step.stat().st_size}")
     res: dict[str, Any] = page.evaluate(
-        """async ([id, path]) => {
+        """async ([id, path, flatten]) => {
             const form = new FormData();
             form.append('file', document.getElementById(id).files[0]);
             form.append('storeInDocument', 'true');
-            form.append('flattenAssemblies', 'false');
+            form.append('flattenAssemblies', flatten ? 'true' : 'false');
             const headers = {Accept: 'application/json;charset=UTF-8; qs=0.09'};
             const xsrf = document.cookie.match(/(?:^|;\\s*)XSRF-TOKEN=([^;]+)/);
             if (xsrf) headers['X-XSRF-TOKEN'] = decodeURIComponent(xsrf[1]);
@@ -94,7 +96,7 @@ def upload(page: Page, did: str, wid: str, step: Path) -> dict[str, Any]:
             try { body = JSON.parse(text); } catch { body = text.slice(0, 800); }
             return {status: r.status, ok: r.ok, body};
         }""",
-        [INPUT_ID, f"/api/translations/d/{did}/w/{wid}"],
+        [INPUT_ID, f"/api/translations/d/{did}/w/{wid}", flatten],
     )
     return res
 
@@ -116,8 +118,12 @@ def poll(page: Page, tid: str) -> dict[str, Any]:
 
 def main(argv: list[str]) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    flatten = "--flatten" in argv
+    argv = [a for a in argv if a != "--flatten"]
     if len(argv) != 3:
-        log.critical("usage: python -m starterbot_sideplates.onshape_import STEP NAME REPORT")
+        log.critical(
+            "usage: python -m starterbot_sideplates.onshape_import STEP NAME REPORT [--flatten]"
+        )
         return 2
     step, name, report = Path(argv[0]), argv[1], Path(argv[2])
     if not step.is_file():
@@ -129,7 +135,7 @@ def main(argv: list[str]) -> int:
         did, wid, created = find_or_create(page, name)
         log.info("%s document %s, %s, as %s", "created" if created else "found", did, name, user)
         t0 = time.monotonic()
-        first = upload(page, did, wid, step)
+        first = upload(page, did, wid, step, flatten)
         t_upload = time.monotonic() - t0
         if not first["ok"]:
             log.error("upload refused: %s %s", first["status"], first["body"])
