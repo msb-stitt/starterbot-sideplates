@@ -71,3 +71,50 @@ def test_a_holes_wall_is_told_from_a_shafts() -> None:
     block = BRepAlgoAPI_Cut(BRepPrimAPI_MakeBox(10.0, 10.0, 10.0).Shape(), shaft).Shape()
     assert walls(block) == [True]
     assert walls(shaft) == [False]
+
+
+def _tapped_block(x: float) -> object:
+    """A 10 mm block with a tapped hole at (x, 5) down from its top: rings at 1.65 mm and 2.0 mm,
+    one of them a B-spline face, as goBILDA's threads are."""
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_NurbsConvert
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+
+    block = BRepPrimAPI_MakeBox(gp_Pnt(0, 0, 0), gp_Pnt(10, 10, 10)).Shape()
+    for i in range(8):
+        ax = gp_Ax2(gp_Pnt(x, 5, 4 + 0.75 * i), gp_Dir(0, 0, 1))
+        ring = BRepPrimAPI_MakeCylinder(ax, 2.0 if i % 2 else 1.65, 0.75).Shape()
+        if i == 3:
+            ring = BRepBuilderAPI_NurbsConvert(ring).Shape()
+        block = BRepAlgoAPI_Cut(block, ring).Shape()
+    return block
+
+
+def test_a_tapped_hole_is_filled_and_drilled_plain_at_its_major_diameter() -> None:
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_BSplineSurface, GeomAbs_Cylinder
+    from OCP.TopAbs import TopAbs_FACE
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopoDS import TopoDS
+
+    from starterbot_sideplates.threadcut import fill_and_drill
+
+    out, n = fill_and_drill(_tapped_block(5.0))
+    assert out is not None and n == 1
+    kinds, radii, exp = [], [], TopExp_Explorer(out, TopAbs_FACE)
+    while exp.More():
+        surf = BRepAdaptor_Surface(TopoDS.Face(exp.Current()))
+        kinds.append(surf.GetType())
+        if surf.GetType() == GeomAbs_Cylinder:
+            radii.append(round(surf.Cylinder().Radius(), 3))
+        exp.Next()
+    assert GeomAbs_BSplineSurface not in kinds
+    assert radii == [2.0]
+
+
+def test_a_fill_that_breaks_through_a_thin_wall_is_refused() -> None:
+    from starterbot_sideplates.threadcut import fill_and_drill
+
+    out, n = fill_and_drill(_tapped_block(7.7))  # 2.3 mm of wall, the fill 2.5 mm across its axis
+    assert out is None and n == 1

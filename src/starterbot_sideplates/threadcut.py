@@ -6,9 +6,10 @@ import numpy as np
 from numpy.typing import NDArray
 from OCP.BRep import BRep_Tool
 from OCP.BRepAdaptor import BRepAdaptor_Surface
-from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
 from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
 from OCP.BRepCheck import BRepCheck_Analyzer
+from OCP.BRepGProp import BRepGProp
 from OCP.BRepLProp import BRepLProp_SLProps
 from OCP.BRepMesh import BRepMesh_IncrementalMesh
 from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
@@ -16,6 +17,7 @@ from OCP.BRepTools import BRepTools
 from OCP.collections import List_TopoDS_Shape
 from OCP.GeomAbs import GeomAbs_BSplineSurface, GeomAbs_Cylinder
 from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+from OCP.GProp import GProp_GProps
 from OCP.ShapeUpgrade import ShapeUpgrade_UnifySameDomain
 from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED, TopAbs_SOLID
 from OCP.TopExp import TopExp_Explorer
@@ -23,6 +25,8 @@ from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS, TopoDS_Face, TopoDS_Shape
 
 from starterbot_sideplates.threads import (
+    CUT_OVER_MM,
+    FILL_OVER_MM,
     HOLE_MAX_RADIUS_MM,
     MESH_MM,
     Hole,
@@ -140,6 +144,73 @@ def clear_threads(shape: TopoDS_Shape) -> tuple[TopoDS_Shape | None, int]:
     unify = ShapeUpgrade_UnifySameDomain(BRepBuilderAPI_Copy(cut.Shape()).Shape(), True, True, True)
     unify.Build()
     for result in (unify.Shape(), cut.Shape()):
+        if BRepCheck_Analyzer(result).IsValid() and _solids(result) == _solids(shape):
+            return result, len(threaded)
+    return None, len(threaded)
+
+
+OUTSIDE_MM3 = 0.01  # more of a fill than this outside the part and its hole breaks through
+
+
+def _cylinder(
+    base: NDArray[np.float64], axis: NDArray[np.float64], r: float, length: float
+) -> TopoDS_Shape:
+    ax2 = gp_Ax2(gp_Pnt(*map(float, base)), gp_Dir(*map(float, axis)))
+    return BRepPrimAPI_MakeCylinder(ax2, r, length).Shape()
+
+
+def _volume(shape: TopoDS_Shape) -> float:
+    props = GProp_GProps()
+    BRepGProp.VolumeProperties_s(shape, props)
+    return float(props.Mass())
+
+
+def _boolean(op: type, shape: TopoDS_Shape, tools: list[TopoDS_Shape]) -> TopoDS_Shape | None:
+    args, tl = List_TopoDS_Shape(), List_TopoDS_Shape()
+    args.Append(shape)
+    for t in tools:
+        tl.Append(t)
+    b = op()
+    b.SetArguments(args)
+    b.SetTools(tl)
+    b.SetRunParallel(False)
+    b.Build()
+    return b.Shape() if b.IsDone() else None
+
+
+def fill_and_drill(shape: TopoDS_Shape) -> tuple[TopoDS_Shape | None, int]:
+    """The part with each threaded hole filled solid and drilled plain at its thread's major
+    diameter, and how many; None if the result is not valid, changes how many solids the part
+    has, or reaches outside it, and the part itself if it has no thread.
+
+    The fill is `FILL_OVER_MM` wider than the thread and as long as its rings, so it holds the
+    thread; where a wall beside the hole is thinner than that, the fill breaks through it, and
+    is refused."""
+    threaded = [h for h in holes(shape) if h.threaded]
+    if not threaded:
+        return shape, 0
+    fills, drills, holds = [], [], []
+    for h in threaded:
+        base, axis, radius, length = cutter(h)
+        major = radius - CUT_OVER_MM
+        fills.append(
+            _cylinder(
+                base + CUT_OVER_MM * axis, axis, major + FILL_OVER_MM, length - 2 * CUT_OVER_MM
+            )
+        )
+        drills.append(_cylinder(base, axis, major, length))
+        holds.append(_cylinder(base, axis, radius, length))
+    for fill, hold in zip(fills, holds, strict=True):
+        outside = _boolean(BRepAlgoAPI_Cut, fill, [shape, hold])
+        if outside is None or _volume(outside) > OUTSIDE_MM3:
+            return None, len(threaded)
+    filled = _boolean(BRepAlgoAPI_Fuse, shape, fills)
+    out = None if filled is None else _boolean(BRepAlgoAPI_Cut, filled, drills)
+    if out is None:
+        return None, len(threaded)
+    unify = ShapeUpgrade_UnifySameDomain(BRepBuilderAPI_Copy(out).Shape(), True, True, True)
+    unify.Build()
+    for result in (unify.Shape(), out):
         if BRepCheck_Analyzer(result).IsValid() and _solids(result) == _solids(shape):
             return result, len(threaded)
     return None, len(threaded)

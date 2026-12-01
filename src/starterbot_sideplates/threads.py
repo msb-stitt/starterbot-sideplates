@@ -20,6 +20,7 @@ THREAD_DEPTH_MM = 1.0  # deeper than an M8 coarse thread; a ring wider than this
 MIN_RINGS = 4
 GAP_MM = 0.1  # faces on one axis further apart than this along it are separate holes
 CUT_OVER_MM = 0.05
+FILL_OVER_MM = 0.5  # a filled hole's fill is this much wider than its thread
 MESH_MM = 0.01
 
 
