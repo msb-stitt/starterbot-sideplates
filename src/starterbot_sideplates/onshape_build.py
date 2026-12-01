@@ -108,9 +108,7 @@ class Studio:
         return self._parts
 
     def details(self, part_id: str) -> J:
-        res = osn.api(
-            self.page, "GET", f"/api/partstudios/{DOC.path}/bodydetails?partIds={part_id}"
-        )
+        res = osn.api(self.page, "GET", f"/api/parts/{DOC.path}/partid/{part_id}/bodydetails")
         bodies: list[J] = res["body"]["bodies"]
         return bodies[0]
 
@@ -797,6 +795,49 @@ def hand_hold_edges(es: list[fsq.Entity], x: float) -> list[str]:
         and e.lo[1] > -90.0
         and e.hi[1] < 60.0
     ]
+
+
+FINGER_HOLE_W = "30 mm"
+FINGER_HOLE_R = "15 mm"  # its round bottom; the hole is 30 mm deep from the holder's top
+
+
+def finger_hole(fr: Frame, plane: str, face: dict[str, fsq.Entity]) -> J:
+    """A hole `FINGER_HOLE_W` wide in the holder's back, centred along it and open at its top,
+    30 mm deep with a round bottom, for a finger to pull the sign up and out."""
+    top, front = face["top"], face["front"]
+    z_top = top.lo[2]
+    yc = (top.lo[1] + top.hi[1]) / 2
+    r = 15.0
+    zc = z_top - r
+    above = z_top + 2.0
+    ents: list[J] = []
+    cons: list[J] = []
+    for eid, e in (("topUse", top), ("frontUse", front)):
+        le, lc = use_line(eid, fr, e)
+        ents.append(le)
+        cons.append(lc)
+    ents += [
+        sk.line("left", fr.uv((0.0, yc - r, above)), fr.uv((0.0, yc - r, zc))),
+        sk.arc("bottom", fr.uv((0.0, yc, zc)), r, math.pi, 2 * math.pi),
+        sk.line("right", fr.uv((0.0, yc + r, zc)), fr.uv((0.0, yc + r, above))),
+        sk.line("over", fr.uv((0.0, yc + r, above)), fr.uv((0.0, yc - r, above))),
+    ]
+    cons += [
+        sk.coincident("left.end", "bottom.start"),
+        sk.coincident("bottom.end", "right.start"),
+        sk.coincident("right.end", "over.start"),
+        sk.coincident("over.end", "left.start"),
+        sk.vertical("left"),
+        sk.vertical("right"),
+        sk.horizontal("over"),
+        sk.tangent("left", "bottom"),
+        sk.tangent("right", "bottom"),
+        sk.radius("bottom", FINGER_HOLE_R),
+        sk.distance("bottom.center", "topUse", FINGER_HOLE_R),
+        sk.distance("bottom.center", "frontUse", HOLDER_LENGTH + " / 2"),
+        sk.distance("over.start", "topUse", "2 mm"),
+    ]
+    return sk.sketch("finger hole", plane, ents, cons)
 
 
 TOP_FRAME = Frame((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
