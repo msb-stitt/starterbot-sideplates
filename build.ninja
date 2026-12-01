@@ -32,3 +32,41 @@ build test: test
 build check: check
 
 default check
+
+# `ninja robot` fetches goBILDA's StarterBot STEP into media/cad/, checks its hash, and writes the
+# simplified copy and its report into build/, with its meshes for drawing. `ninja concept` draws
+# the concept sketches into build/concept/. None of it is in git: no licence for the STEP was
+# found.
+
+rule fetch
+  command = mkdir -p media/cad && curl -fsSL $url -o $zip.part && echo "$sha256  $zip.part" | shasum -a 256 -c - && mv $zip.part $zip && unzip -o -q $zip -d media/cad && touch $out
+  description = fetch $url
+
+rule simplify
+  command = uv run --group cad python -m starterbot_sideplates.simplify $in $out build/simplify-report.json > build/simplify.log 2>&1
+  description = simplify $in
+
+rule mesh
+  command = uv run --group cad python -m starterbot_sideplates.mesh $in $out
+  description = mesh $in
+
+rule draw
+  command = uv run python -m starterbot_sideplates.draw $in build/concept && touch $out
+  description = draw the concept sketches
+
+build media/cad/3200-2627-0004.step: fetch
+  url = https://www.gobilda.com/content/step_files/3200-2627-0004.zip
+  zip = media/cad/3200-2627-0004.zip
+  sha256 = 43cdd0acebcce31afe8b0ed541df06c394ed1624ca8fbcc4cf42c52a774dc673
+
+build build/starterbot-simplified.step: simplify media/cad/3200-2627-0004.step $
+    | src/starterbot_sideplates/simplify.py src/starterbot_sideplates/hardware.py
+
+build build/robot-mesh.npz: mesh build/starterbot-simplified.step $
+    | src/starterbot_sideplates/mesh.py src/starterbot_sideplates/step.py
+
+build build/concept/done: draw build/robot-mesh.npz $
+    | src/starterbot_sideplates/draw.py src/starterbot_sideplates/concept.py
+
+build robot: phony build/robot-mesh.npz
+build concept: phony build/concept/done

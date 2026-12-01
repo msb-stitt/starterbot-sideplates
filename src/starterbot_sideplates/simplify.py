@@ -170,12 +170,22 @@ def simplify(src: Path, dst: Path) -> dict[str, Any]:
 
     failed: list[str] = []
     holes_removed = 0
-    for label in prototypes.values():
+    for i, label in enumerate(prototypes.values(), 1):
         shape = XCAFDoc_ShapeTool.GetShape_s(label)
         faces = _holes(shape)
         if not faces:
             continue
+        t1 = time.monotonic()
         new = _defeature(shape, faces)
+        log.info(
+            "%d/%d %s: %d holes, %.1f s, %s",
+            i,
+            len(prototypes),
+            _name(label),
+            len(faces),
+            time.monotonic() - t1,
+            "failed" if new is None else "done",
+        )
         if new is None:
             failed.append(_name(label))
             continue

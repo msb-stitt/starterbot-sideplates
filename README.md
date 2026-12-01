@@ -8,7 +8,14 @@ The plan this work follows is `.docs/2026-12-01-starterbot-sideplates.md` in `ft
 ## The robot's CAD
 
 goBILDA's STEP is not in this repository: no licence for it was found. `ninja robot` downloads
-it, checks its SHA-256, and writes a simplified copy into `build/`.
+it, checks its SHA-256, and writes a simplified copy into `build/`, with a report of what was
+removed and the meshes the drawings use. It needs the `cad` dependency group, OCP.
+
+## The concept
+
+`src/starterbot_sideplates/concept.py` places the side plates, the printed standoffs and the sign
+holders on the robot. `ninja concept` draws them into `build/concept/`, assembled and each alone,
+side and 3D views, and lists in `interference.txt` any of the robot's solids a new part runs into.
 
 ## Checks
 

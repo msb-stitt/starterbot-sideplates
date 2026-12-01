@@ -59,3 +59,18 @@ def test_the_inside_corner_check_catches_a_sharp_corner() -> None:
     sharp = box(0, 0, 100, 100).difference(box(50, 50, 100, 100))
     closed = sharp.buffer(r, quad_segs=32).buffer(-r, quad_segs=32)
     assert closed.symmetric_difference(sharp).area > 0.1
+
+
+def test_no_web_of_a_plate_is_narrower_than_the_minimum() -> None:
+    w = c.MIN_WEB / 2
+    for side in (1, -1):
+        p = c.plate(side)
+        opened = p.buffer(-w, quad_segs=32).buffer(w, quad_segs=32)
+        assert opened.symmetric_difference(p).area < 5.0
+
+
+def test_the_web_check_catches_a_thin_web() -> None:
+    w = c.MIN_WEB / 2
+    thin = box(0, 0, 100, 100).union(box(100, 45, 150, 50)).union(box(150, 0, 250, 100))
+    opened = thin.buffer(-w, quad_segs=32).buffer(w, quad_segs=32)
+    assert opened.symmetric_difference(thin).area > 5.0

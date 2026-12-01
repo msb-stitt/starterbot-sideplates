@@ -53,6 +53,7 @@ THICKNESS = 0.25 * INCH  # 3/16 in or 1/4 in, chosen at ssp.thickness
 CLEARANCE = 0.25 * INCH  # around a wheel and the battery
 HAND_HOLE = (4.5 * INCH, 1.25 * INCH)
 INSIDE_RADIUS_MIN = INCH / 16  # a 1/8 in end mill
+MIN_WEB = 0.5 * INCH  # polycarbonate narrower than this is cut away
 MAX_HEIGHT = 17.5 * INCH
 
 # The holders in use, 2025-license-plate-holder-*-side-b1.step, mm: length along y, height, depth.
@@ -122,12 +123,11 @@ def plate(side: int) -> BaseGeometry:
 
 
 def round_corners(shape: BaseGeometry) -> BaseGeometry:
-    """Each inside corner rounded to the end mill's radius, and each outside corner to twice it.
-
-    An inside corner is one the end mill leaves material in; a sharp outside corner is a spike.
-    """
+    """The shape with each web narrower than `MIN_WEB` cut away, which rounds each outside corner
+    to half of it, and each inside corner rounded to the end mill's radius."""
+    w = MIN_WEB / 2 + 0.05
+    opened = shape.buffer(-w, quad_segs=16).buffer(w, quad_segs=16)
     r = INSIDE_RADIUS_MIN + 0.05
-    opened = shape.buffer(-2 * r, quad_segs=16).buffer(2 * r, quad_segs=16)
     return opened.buffer(r, quad_segs=16).buffer(-r, quad_segs=16)
 
 
