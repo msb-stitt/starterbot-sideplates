@@ -9,6 +9,7 @@ dependencies = [
     "numpy>=2.5.5",
     "matplotlib>=3.10",
     "shapely>=2.2.0",
+    "ezdxf>=1.4.5",
 ]
 
 [build-system]
