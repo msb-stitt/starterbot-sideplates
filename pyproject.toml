@@ -8,6 +8,7 @@ requires-python = ">=3.13"
 dependencies = [
     "numpy>=2.5.5",
     "matplotlib>=3.10",
+    "shapely>=2.2.0",
 ]
 
 [build-system]
@@ -21,6 +22,7 @@ packages = ["src/starterbot_sideplates"]
 # OpenCASCADE's bindings, for reading and simplifying goBILDA's STEP; CI leaves them out.
 cad = [
     "cadquery-ocp>=8.0.1.1.0",
+    "fast-simplification>=0.2.0",
 ]
 dev = [
     "pytest>=8",
@@ -50,5 +52,5 @@ warn_unused_ignores = true
 warn_redundant_casts = true
 
 [[tool.mypy.overrides]]
-module = ["OCP", "OCP.*", "matplotlib", "matplotlib.*", "mpl_toolkits.*"]
+module = ["OCP", "OCP.*", "matplotlib", "matplotlib.*", "mpl_toolkits.*", "shapely", "shapely.*", "fast_simplification"]
 ignore_missing_imports = true

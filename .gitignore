@@ -15,3 +15,6 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# The simplified robot, its meshes and logs, made by ninja robot.
+/build/
