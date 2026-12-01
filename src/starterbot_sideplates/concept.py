@@ -50,7 +50,7 @@ class Robot:
 ROBOT = Robot()
 
 # The agreed choices, mm.
-THICKNESS = 0.25 * INCH  # 3/16 in or 1/4 in, chosen at ssp.thickness
+THICKNESS = 0.25 * INCH  # 1/4 in polycarbonate, chosen at ssp.thickness
 CLEARANCE = 0.25 * INCH  # around a wheel and the battery
 HAND_HOLE = (5.0 * INCH, 1.5 * INCH)  # for a large adult hand
 HAND_HOLE_FILLET = THICKNESS / 2  # the outer face's edge only, milled from that side
