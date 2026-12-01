@@ -282,6 +282,48 @@ def save(fig: plt.Figure, path: Path) -> None:
     log.info("wrote %s", path)
 
 
+def draw_along(ax: Axes, tris: NDArray[np.float64], a: int, b: int, title: str) -> None:
+    """The assembly projected onto axes `a` and `b` of (x, y, z): the robot grey, each new part as
+    its outline. Front view: a = 0, b = 2; top view: a = 0, b = 1."""
+    ax.add_collection(
+        PolyCollection(list(tris[:, :, [a, b]]), facecolor="#b0b0b0", edgecolor="none", alpha=0.5)
+    )
+    xi, xo = c.plate_inner_x(), c.ROBOT.wheel_outer_x
+    y0, z0, y1, z1 = c.plate(1).bounds
+    for side in (1, -1):
+        px = (xi, xo) if side > 0 else c.mirror_x((xi, xo))
+        boxes: list[tuple[Box3, str, str, float]] = [((px, (y0, y1), (z0, z1)), PLATE, "-", 0.3)]
+        hx, hy, hz = c.holder_box()
+        boxes.append(((hx if side > 0 else c.mirror_x(hx), hy, hz), HOLDER, "-", 0.5))
+        for blk in c.blocks():
+            bx = blk.x if side > 0 else c.mirror_x(blk.x)
+            boxes.append(((bx, blk.y, blk.z), PRINTED, "--", 0.5))
+        for box3, colour, ls, alpha in boxes:
+            (u0, u1), (v0, v1) = box3[a], box3[b]
+            ax.add_patch(
+                plt.Rectangle((u0, v0), u1 - u0, v1 - v0, fc=colour, ec=colour, alpha=alpha, ls=ls)
+            )
+    r = c.ROBOT
+    ax.axvline(-r.wheel_outer_x, color="black", lw=0.6, ls=":")
+    ax.axvline(r.wheel_outer_x, color="black", lw=0.6, ls=":")
+    if b == 2:
+        top = r.floor_z + c.MAX_HEIGHT
+        ax.axhline(r.floor_z, color="black", lw=0.8)
+        ax.axhline(top, color="#d62728", lw=0.8, ls=":")
+        ax.text(-r.wheel_outer_x, top + 4, "17.5 in above the floor", color="#d62728", fontsize=7)
+        ax.set_ylim(r.floor_z - 15, top + 20)
+        ax.set_ylabel("z (mm)")
+    else:
+        for y in (r.front_y, r.rear_y):
+            ax.axhline(y, color="black", lw=0.6, ls=":")
+        ax.set_ylim(r.front_y - 20, r.rear_y + 20)
+        ax.set_ylabel("y (mm), front at the bottom")
+    ax.set_xlim(-r.wheel_outer_x - 20, r.wheel_outer_x + 20)
+    ax.set_aspect("equal")
+    ax.set_xlabel("x (mm), the battery side at right")
+    ax.set_title(title, fontsize=10)
+
+
 def main(argv: list[str]) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if len(argv) != 2:
@@ -305,6 +347,11 @@ def main(argv: list[str]) -> int:
     draw_3d(ax, tris, side_parts(1) + side_parts(-1))
     ax.set_title("Assembled, 3D", fontsize=10)
     save(fig, out / "assembly.png")
+
+    fig = plt.figure(figsize=(16, 8))
+    draw_along(fig.add_subplot(1, 2, 1), tris, 0, 2, "Assembled, front view, from -y")
+    draw_along(fig.add_subplot(1, 2, 2), tris, 0, 1, "Assembled, top view, from +z")
+    save(fig, out / "assembly-front-top.png")
 
     xi, xo = c.plate_inner_x(), c.ROBOT.wheel_outer_x
     for side, name in ((1, "plate-battery-side"), (-1, "plate-other-side")):

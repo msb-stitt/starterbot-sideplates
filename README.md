@@ -15,8 +15,8 @@ removed and the meshes the drawings use. It needs the `cad` dependency group, OC
 
 `src/starterbot_sideplates/concept.py` places the side plates, the printed standoffs and the sign
 holders on the robot. `ninja concept` draws them into `build/concept/`, over the unsimplified
-robot's meshes, assembled and each alone,
-side and 3D views, and lists in `interference.txt` any of the robot's solids a new part runs into.
+robot's meshes: the assembly from the sides, the front, the top and in 3D, and each part alone.
+It lists in `interference.txt` any of the robot's solids a new part runs into.
 
 ## Checks
 
