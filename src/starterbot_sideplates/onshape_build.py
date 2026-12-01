@@ -31,7 +31,7 @@ from stickbot import onshape_session as osn
 log = logging.getLogger("starterbot_sideplates.onshape_build")
 
 DOC = osn.Doc("c02233a3fa3f13ea38e2459e", "2e1a5e6ee4faa8089b64cca1", "f2ae2865e36c61c46bdf43eb")
-RIGHT_PLANE = "JHD"  # the Right plane's geometry id in a Part Studio
+RIGHT_PLANE = "JEC"  # the Right plane's geometry id in a Part Studio, as stick-e-bot's
 NEW_PART_NAMES: set[str] = set()  # the names given to parts made here, once named
 
 J = dict[str, Any]
