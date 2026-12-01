@@ -21,6 +21,7 @@ import numpy as np  # noqa: E402
 import shapely  # noqa: E402
 from matplotlib.axes import Axes  # noqa: E402
 from matplotlib.collections import PolyCollection  # noqa: E402
+from matplotlib.patches import Rectangle  # noqa: E402
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection  # noqa: E402
 from mpl_toolkits.mplot3d.axes3d import Axes3D  # noqa: E402
 from numpy.typing import NDArray  # noqa: E402
@@ -104,15 +105,31 @@ def holder_faces(b: Box3, side: int) -> list[NDArray[np.float64]]:
     (x0, x1), (y0, y1), (z0, z1) = b
     faces = box_faces(b)
     xo = x1 if side > 0 else x0
+    w, base, top = c.window_inset(), c.HOLDER_BASE, c.HOLDER_BASE + c.WINDOW[1]
     win = np.array(
         [
-            [xo, y0 + 9.5, z0 + 12.7],
-            [xo, y1 - 9.5, z0 + 12.7],
-            [xo, y1 - 9.5, z0 + 12.7 + 78.7],
-            [xo, y0 + 9.5, z0 + 12.7 + 78.7],
+            [xo, y0 + w, z0 + base],
+            [xo, y1 - w, z0 + base],
+            [xo, y1 - w, z0 + top],
+            [xo, y0 + w, z0 + top],
         ]
     )
     return faces + [win + np.array([0.2 * side, 0.0, 0.0])]
+
+
+def window_patch(y0: float, y1: float, z0: float) -> Rectangle:
+    """The sign's red face through the window of a holder from y0 to y1, its bottom at z0."""
+    w = c.window_inset()
+    return Rectangle(
+        (y0 + w, z0 + c.HOLDER_BASE), y1 - y0 - 2 * w, c.WINDOW[1], color="#d62728", alpha=0.7
+    )
+
+
+def nut(y: float, z: float) -> NDArray[np.float64]:
+    """An M4 nut's hexagon in (y, z), its flats `M4_NUT_FLATS` apart."""
+    r = c.M4_NUT_FLATS / 2 / np.cos(np.pi / 6)
+    a = np.pi / 6 + np.arange(6) * np.pi / 3
+    return np.stack([y + r * np.cos(a), z + r * np.sin(a)], axis=1)
 
 
 def side_parts(side: int) -> list[tuple[list[NDArray[np.float64]], str, float]]:
@@ -200,9 +217,7 @@ def draw_side(
     if with_parts:
         _, (y0, y1), (z0, z1) = c.holder_box()
         ax.add_patch(plt.Rectangle((y0, z0), y1 - y0, z1 - z0, fill=False, ec=HOLDER, lw=1.4))
-        ax.add_patch(
-            plt.Rectangle((y0 + 9.5, z0 + 12.7), y1 - y0 - 19, 78.7, color="#d62728", alpha=0.7)
-        )
+        ax.add_patch(window_patch(y0, y1, z0))
         ax.text(
             (y0 + y1) / 2,
             z0 + 52,
@@ -415,14 +430,15 @@ def main(argv: list[str]) -> int:
     ax2.add_patch(
         plt.Rectangle((hy[0], hz[0]), hy[1] - hy[0], hz[1] - hz[0], fill=False, ec=HOLDER, lw=1.4)
     )
-    ax2.add_patch(
-        plt.Rectangle(
-            (hy[0] + 9.5, hz[0] + 12.7), hy[1] - hy[0] - 19, 78.7, color="#d62728", alpha=0.7
-        )
-    )
+    ax2.add_patch(window_patch(hy[0], hy[1], hz[0]))
+    for y in (hy[0] + c.HOLDER_END, hy[1] - c.HOLDER_END):
+        ax2.plot([y, y], [hz[0] + c.HOLDER_BASE, hz[1]], color=HOLDER, lw=0.8, ls="--")
+    for y, z in c.holder_bolts():
+        ax2.add_patch(plt.Circle((y, z), c.M4_HOLE / 2, fill=False, ec="black", lw=0.8))
+        ax2.fill(*nut(y, z).T, fill=False, ec=PRINTED, lw=0.8)
     ax2.set_aspect("equal")
     ax2.autoscale()
-    ax2.set_title("sign holder: side view, the sign's face through its window", fontsize=10)
+    ax2.set_title("sign holder: side view; the slot's ends dashed, its bolts and nuts", fontsize=10)
     ax2.set_xlabel("y (mm)")
     ax2.set_ylabel("z (mm)")
     ax = ax3(fig, 1, 2, 2)

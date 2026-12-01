@@ -128,3 +128,33 @@ def test_no_two_new_parts_overlap() -> None:
         for nb, b in parts[i + 1 :]:
             apart = any(a[k][1] <= b[k][0] or b[k][1] <= a[k][0] for k in range(3))
             assert apart, f"{na} overlaps {nb}"
+
+
+def test_the_holders_bolts_and_nuts_sit_in_its_end_walls_clear_of_the_slot() -> None:
+    _, (y0, y1), (z0, z1) = c.holder_box()
+    corners = c.M4_NUT_FLATS / 2 / 0.8660254
+    bolts = c.holder_bolts()
+    assert len(bolts) == 4
+    for y, z in bolts:
+        assert y0 + corners < y < y0 + c.HOLDER_END - corners or (
+            y1 - c.HOLDER_END + corners < y < y1 - corners
+        )
+        assert z0 + corners < z < z1 - corners
+
+
+def test_the_nut_check_catches_the_holder_in_uses_5_mm_end_wall() -> None:
+    assert not c.nut_fits(5.0)
+    assert c.nut_fits(c.HOLDER_END)
+
+
+def test_each_plate_has_a_hole_at_each_holder_bolt() -> None:
+    for side in (1, -1):
+        p = c.plate(side)
+        for y, z in c.holder_bolts():
+            assert not p.contains(Point(y, z))
+            assert p.contains(Point(y, z).buffer(c.M4_HOLE / 2 + 1.0).exterior)
+
+
+def test_the_holders_window_and_slot_are_the_holder_in_uses() -> None:
+    assert abs(c.HOLDER[0] - 2 * c.HOLDER_END - 186.8) < 1e-9
+    assert abs(c.HOLDER[0] - 2 * c.window_inset() - 177.8) < 1e-9

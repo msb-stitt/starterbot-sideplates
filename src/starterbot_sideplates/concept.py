@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import numpy as np
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.base import BaseGeometry
 
@@ -60,8 +61,18 @@ INSIDE_RADIUS_MIN = INCH / 16  # a 1/8 in end mill
 MIN_WEB = 0.5 * INCH  # polycarbonate narrower than this is cut away
 MAX_HEIGHT = 17.5 * INCH
 
-# The holders in use, 2025-license-plate-holder-*-side-b1.step, mm: length along y, height, depth.
-HOLDER = (196.8, 101.4, 12.5)
+# The holders in use, 2025-license-plate-holder-*-side-b1.step, mm: the sign's slot, its window,
+# the solid base under the slot, and the end walls beyond the slot, 5.0 mm there.
+SLOT_LENGTH = 186.8
+WINDOW = (177.8, 78.7)  # along y, and up from the base
+HOLDER_BASE = 12.7
+# This holder's end walls, widened to hold an M4 bolt and its captured nut; the slot and window
+# are the holder in use's.
+HOLDER_END = 13.0
+M4_HOLE = 4.5
+M4_NUT_FLATS = 7.0
+# length along y, height, depth
+HOLDER = (SLOT_LENGTH + 2 * HOLDER_END, 101.4, 12.5)
 
 # Chosen for the concept, mm.
 PLATE_Z = (-24.0, 355.0)
@@ -150,6 +161,7 @@ def plate(side: int) -> BaseGeometry:
     z0, z1 = PLATE_Z
     shape: BaseGeometry = box(y0 + r, z0 + r, y1 - r, z1 - r).buffer(r, quad_segs=8)
     bolts = [Point(s.y, s.z).buffer(SHAFT_BOLT_HOLE / 2, quad_segs=16) for s in shafts()]
+    bolts += [Point(y, z).buffer(M4_HOLE / 2, quad_segs=16) for y, z in holder_bolts()]
     for cut in wheel_cutouts() + hand_holes() + bolts:
         shape = shape.difference(cut)
     if side > 0:
@@ -174,6 +186,25 @@ def holder_box() -> tuple[tuple[float, float], tuple[float, float], tuple[float,
     (upper,) = [b for b in blocks() if b.name == "upper rail to the rear upright"]
     y1 = min(plate_middle_y() + length / 2, upper.y[0] - PART_GAP)
     return (xi - depth, xi), (y1 - length, y1), (HOLDER_Z0, HOLDER_Z0 + height)
+
+
+def window_inset() -> float:
+    """How far the holder's window starts from each of its ends."""
+    return (HOLDER[0] - WINDOW[0]) / 2
+
+
+def nut_fits(end_wall: float) -> bool:
+    """Whether an M4 nut, centred in an end wall `end_wall` wide, stays clear of the slot."""
+    corners = M4_NUT_FLATS / np.cos(np.pi / 6)
+    return corners < end_wall
+
+
+def holder_bolts() -> list[tuple[float, float]]:
+    """(y, z) of the four bolts holding the holder to its plate: one low and one high in each end
+    wall, centred in it."""
+    _, (y0, y1), (z0, z1) = holder_box()
+    inset = HOLDER_END / 2
+    return [(y, z) for y in (y0 + inset, y1 - inset) for z in (z0 + inset, z1 - inset)]
 
 
 def blocks() -> list[Block]:
