@@ -16,13 +16,17 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/starterbot_sideplates"]
+packages = ["src/starterbot_sideplates", "src/stickbot"]
 
 [dependency-groups]
 # OpenCASCADE's bindings, for reading and simplifying goBILDA's STEP; CI leaves them out.
 cad = [
     "cadquery-ocp>=8.0.1.1.0",
     "fast-simplification>=0.2.0",
+]
+# stick-e-bot's Onshape client, driving a signed-in Chromium over CDP; CI leaves it out.
+onshape = [
+    "playwright>=1.44",
 ]
 dev = [
     "pytest>=8",
@@ -34,6 +38,10 @@ dev = [
 [tool.ruff]
 line-length = 100
 src = ["src", "tests"]
+# stick-e-bot's Onshape client, kept unchanged so it compares with its source; forced, since the
+# pre-commit hook names each file and ruff checks a named file otherwise.
+extend-exclude = ["src/stickbot"]
+force-exclude = true
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "T20"]
@@ -47,10 +55,17 @@ markers = [
 [tool.mypy]
 python_version = "3.13"
 files = ["src", "tests"]
+# stick-e-bot's Onshape client, kept unchanged so it compares with its source.
+exclude = ["^src/stickbot/"]
 disallow_untyped_defs = true
 warn_unused_ignores = true
 warn_redundant_casts = true
 
 [[tool.mypy.overrides]]
-module = ["OCP", "OCP.*", "matplotlib", "matplotlib.*", "mpl_toolkits.*", "shapely", "shapely.*", "fast_simplification"]
+module = ["OCP", "OCP.*", "matplotlib", "matplotlib.*", "mpl_toolkits.*", "shapely", "shapely.*", "fast_simplification", "playwright", "playwright.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# stick-e-bot's Onshape client, kept unchanged so it compares with its source.
+module = ["stickbot", "stickbot.*"]
+follow_imports = "skip"
