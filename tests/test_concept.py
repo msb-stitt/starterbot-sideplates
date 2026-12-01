@@ -43,11 +43,12 @@ def test_a_bolt_head_on_a_plate_stays_inside_the_robots_box() -> None:
     assert c.plate_outer_x() + c.HEAD_ALLOWANCE <= c.ROBOT.wheel_outer_x
 
 
-def test_the_battery_has_20_mm_more_access_at_its_front_top_and_rear() -> None:
+def test_the_battery_has_20_mm_more_access_at_its_front_and_rear_and_40_mm_above() -> None:
     (y0, y1), (z0, z1) = c.ROBOT.battery_y, c.ROBOT.battery_z
     cy0, cz0, cy1, cz1 = c.battery_cutout().bounds
     a = c.CLEARANCE + 20.0
-    assert abs((y0 - cy0) - a) < 0.1 and abs((cy1 - y1) - a) < 0.1 and abs((cz1 - z1) - a) < 0.1
+    assert abs((y0 - cy0) - a) < 0.1 and abs((cy1 - y1) - a) < 0.1
+    assert abs((cz1 - z1) - (c.CLEARANCE + 40.0)) < 0.1
     assert abs((z0 - cz0) - c.CLEARANCE) < 0.1
 
 

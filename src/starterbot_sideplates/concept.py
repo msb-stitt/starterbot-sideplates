@@ -53,7 +53,8 @@ THICKNESS = 0.25 * INCH  # 3/16 in or 1/4 in, chosen at ssp.thickness
 CLEARANCE = 0.25 * INCH  # around a wheel and the battery
 HAND_HOLE = (5.0 * INCH, 1.5 * INCH)  # for a large adult hand
 HAND_HOLE_FILLET = THICKNESS / 2  # the outer face's edge only, milled from that side
-BATTERY_ACCESS = 20.0  # more than CLEARANCE, at the battery's front, top and rear
+BATTERY_ACCESS = 20.0  # more than CLEARANCE, at the battery's front and rear
+BATTERY_TOP_ACCESS = 40.0  # more than CLEARANCE, above the battery
 HEAD_ALLOWANCE = 6.0  # a bolt head and washer on the plate's outer face; set from the parts chosen
 INSIDE_RADIUS_MIN = INCH / 16  # a 1/8 in end mill
 MIN_WEB = 0.5 * INCH  # polycarbonate narrower than this is cut away
@@ -127,9 +128,9 @@ def wheel_cutouts() -> list[BaseGeometry]:
 
 def battery_cutout() -> BaseGeometry:
     (y0, y1), (z0, z1) = ROBOT.battery_y, ROBOT.battery_z
-    c, a = CLEARANCE, CLEARANCE + BATTERY_ACCESS
+    c, a, t = CLEARANCE, CLEARANCE + BATTERY_ACCESS, CLEARANCE + BATTERY_TOP_ACCESS
     r = 2 * INSIDE_RADIUS_MIN
-    return box(y0 - a + r, z0 - c + r, y1 + a - r, z1 + a - r).buffer(r, quad_segs=8)
+    return box(y0 - a + r, z0 - c + r, y1 + a - r, z1 + t - r).buffer(r, quad_segs=8)
 
 
 def plate_middle_y() -> float:
