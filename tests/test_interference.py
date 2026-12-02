@@ -1,13 +1,17 @@
-"""The overlap check, on boxes that touch and boxes that overlap."""
+"""The overlap check, on boxes that touch and boxes that overlap. Skipped where OCP, the `cad`
+group, is not installed, as in CI."""
 
 from __future__ import annotations
 
 import pytest
-from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-from OCP.gp import gp_Pnt
-from OCP.TopoDS import TopoDS_Shape
 
-from starterbot_sideplates.interference import overlap
+pytest.importorskip("OCP")
+
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox  # noqa: E402
+from OCP.gp import gp_Pnt  # noqa: E402
+from OCP.TopoDS import TopoDS_Shape  # noqa: E402
+
+from starterbot_sideplates.interference import overlap  # noqa: E402
 
 
 def block(x0: float, x1: float) -> TopoDS_Shape:

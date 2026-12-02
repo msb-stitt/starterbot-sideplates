@@ -85,7 +85,7 @@ hole runs on through the print, so a longer bolt still fits.
 - **The files:** `onshape_export` exports the parts into `build/export/`, and `onshape_render`
   renders the named version into `docs/renders/`. Both need the `onshape` dependency group and a
   signed-in agent browser. `interference` checks each exported part against the simplified
-  robot's solids.
+  robot's solids, and needs the `cad` group.
 
 ## Checks
 
