@@ -33,8 +33,8 @@ log = logging.getLogger("starterbot_sideplates.onshape_export")
 OUT = Path("build/export")
 # A plate's id, and the sign of y as the plate is seen from outside: +x looks along -x with
 # +y to its right, and -x the other way.
-PLATES = {"JKD": 1.0, "J6D": -1.0}
-PRINTED = ["JRD", "J6H", "JRH", "J6L", "JUD", "J6P", "JXD", "J6T"]
+PLATES = {"JKD": 1.0, "RGBD": -1.0}
+PRINTED = ["JRD", "RGBH", "JRH", "RGBL", "JUD", "RGBP", "JXD", "RGBT"]
 END_MILL_RADIUS = 0.0625 * 25.4  # mm, a 1/8 in end mill
 POLL_LIMIT_S = 300
 

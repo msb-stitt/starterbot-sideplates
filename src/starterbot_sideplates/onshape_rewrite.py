@@ -50,7 +50,7 @@ BATTERY_CUT = "FyFq8kfxAUbFfhI_322"  # Extrude 1
 SHAFT_SKETCH = "F5Wx0qqm8ty2aK8_323"  # Sketch 2
 SHAFT_EXTRUDE = "FHgSb8Fndl8DX6D_323"  # Extrude 2
 PLATE = "JKD"
-OTHER_PLATE = "J6D"  # the mirror of PLATE
+OTHER_PLATE = "RGBD"  # the mirror of PLATE
 BATTERY = "KFTM"  # the battery's case, 3100-0012-0020
 HOLDER_PART = "JXD"
 PLANE = "JGC"  # the battery side plate's outer face
@@ -58,15 +58,15 @@ PLANE = "JGC"  # the battery side plate's outer face
 # Each new part's name and description, its part id as Onshape gave it.
 NAMES = {
     "JKD": ("battery-side plate", "1/4 in clear polycarbonate, CNC with a 1/8 in end mill"),
-    "J6D": ("other-side plate", "1/4 in clear polycarbonate, CNC with a 1/8 in end mill"),
+    "RGBD": ("other-side plate", "1/4 in clear polycarbonate, CNC with a 1/8 in end mill"),
     "JRD": ("battery-side lower rail standoff", "PLA, Bambu Lab X1 Carbon"),
-    "J6H": ("other-side lower rail standoff", "PLA, Bambu Lab X1 Carbon"),
+    "RGBH": ("other-side lower rail standoff", "PLA, Bambu Lab X1 Carbon"),
     "JRH": ("battery-side front corner standoff", "PLA, Bambu Lab X1 Carbon"),
-    "J6L": ("other-side front corner standoff", "PLA, Bambu Lab X1 Carbon"),
+    "RGBL": ("other-side front corner standoff", "PLA, Bambu Lab X1 Carbon"),
     "JUD": ("battery-side upper rail to the rear upright", "PLA, Bambu Lab X1 Carbon"),
-    "J6P": ("other-side upper rail to the rear upright", "PLA, Bambu Lab X1 Carbon"),
+    "RGBP": ("other-side upper rail to the rear upright", "PLA, Bambu Lab X1 Carbon"),
     "JXD": ("battery-side sign holder", "PLA, Bambu Lab X1 Carbon"),
-    "J6T": ("other-side sign holder", "PLA, Bambu Lab X1 Carbon"),
+    "RGBT": ("other-side sign holder", "PLA, Bambu Lab X1 Carbon"),
     "RBBD": ("top front shaft", "1/2 in hex stock, tapped 10-32 at each end"),
     "RBBH": ("rear shaft", "1/2 in hex stock, tapped 10-32 at each end"),
 }
