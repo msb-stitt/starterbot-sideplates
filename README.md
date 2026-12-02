@@ -13,9 +13,8 @@ The plan this work follows is `.docs/2026-12-01-starterbot-sideplates.md` in `ft
   `c02233a3fa3f13ea38e2459e`.
 - **Part Studio:** `starterbot-simplified`, element `f2ae2865e36c61c46bdf43eb`, holding the
   simplified robot and the new parts.
-- **Named version:** "Side plates, standoffs, sign holders and hex shafts",
-  `7a192937672a341f4dc187d8`:
-  https://cad.onshape.com/documents/c02233a3fa3f13ea38e2459e/v/7a192937672a341f4dc187d8/e/f2ae2865e36c61c46bdf43eb
+- **Named version:** "Upper standoffs on the top posts", `5f79580cd32fca4574a46b74`:
+  https://cad.onshape.com/documents/c02233a3fa3f13ea38e2459e/v/5f79580cd32fca4574a46b74/e/f2ae2865e36c61c46bdf43eb
 - **Live workspace, for editing:**
   https://cad.onshape.com/documents/c02233a3fa3f13ea38e2459e/w/2e1a5e6ee4faa8089b64cca1/e/f2ae2865e36c61c46bdf43eb
 - **Files to make the parts:** the GitHub release, each plate's DXF and STEP and each printed
@@ -29,8 +28,12 @@ The plan this work follows is `.docs/2026-12-01-starterbot-sideplates.md` in `ft
   millimetres, drawn as the plate is seen from its outer face: cut it with the outer face up.
   Layer `CUT` is the through profile and its holes. Layer `FILLET_EDGE` is the outer edge of the
   hand hold's half round, cut into the outer face only.
-- **The standoffs and sign holders** are PLA, printed on a Bambu Lab X1 Carbon. Each M4 nut
-  slides into a slot in its standoff's side, or drops into a pocket in the back of its holder.
+- **The standoffs and sign holders** are PLA, printed on a Bambu Lab X1 Carbon. Each M4 nut is
+  goBILDA's nylon-insert nut. It slides into a slot in a lower or corner standoff's side, drops
+  into a slot in the top of an upper standoff, or drops into a pocket in the back of a holder.
+- **Each upper standoff** sits on top of a rear post, its plug down inside the post's channel,
+  cleared down to about its third row of holes. Bolt it through the post's inner leg first, from
+  the hopper side, then bolt the plate onto it.
 - **The hex shafts** are 1/2 in hex stock cut to length and tapped 10-32 at each end.
 
 | Battery side | Other side |
@@ -49,18 +52,19 @@ The plan this work follows is `.docs/2026-12-01-starterbot-sideplates.md` in `ft
 | 1 | other-side lower rail standoff, 33.85 × 40 × 24 mm | PLA, printed |
 | 1 | battery-side front corner standoff, 33.85 × 32 × 13.46 mm | PLA, printed |
 | 1 | other-side front corner standoff, 33.85 × 32 × 13.46 mm | PLA, printed |
-| 1 | battery-side upper rail to the rear upright, 121.85 × 32 × 24 mm | PLA, printed |
-| 1 | other-side upper rail to the rear upright, 121.85 × 32 × 24 mm | PLA, printed |
+| 1 | battery-side upper rail to the rear upright, 166.85 × 31.5 × 42 mm | PLA, printed |
+| 1 | other-side upper rail to the rear upright, 166.85 × 31.5 × 42 mm | PLA, printed |
 | 1 | battery-side sign holder, 7.5 × 212.8 × 101.4 mm | PLA, printed |
 | 1 | other-side sign holder, 7.5 × 212.8 × 101.4 mm | PLA, printed |
 | 2 | hex shaft, 427.69 mm long | 1/2 in hex stock, tapped 10-32 at each end, at least 1/2 in deep |
-| 12 | M4 × 12 mm socket head cap screw, 12 for a standoff to the robot's U-channel | goBILDA `2800-0004-0012` |
-| 20 | M4 × 16 mm socket head cap screw, 12 for a standoff to its plate; 8 for a sign holder to its plate | goBILDA `2800-0004-0016` |
+| 12 | M4 × 14 mm socket head cap screw, 8 for a lower or corner standoff to the robot's U-channel; 4 for an upper standoff's plug to its top post's inner leg | goBILDA `2800-0004-0014` |
+| 20 | M4 × 18 mm socket head cap screw, 12 for a standoff to its plate; 8 for a sign holder to its plate | goBILDA `2800-0004-0018` |
 | 32 | M4 washer, one under each M4 head | goBILDA `2801-0004-0008` |
-| 32 | M4 hex nut, captured in the print | goBILDA `2811-0004-0007` |
+| 32 | M4 nylon-insert nut, captured in the print | goBILDA `2812-0004-0007` |
 | 4 | 10-32 × 5/8 in hex cap bolt, through a plate into a shaft | |
 
-Each M4 bolt is the shortest goBILDA length that reaches the far side of its nut's pocket.
+Each M4 bolt is the shortest goBILDA length that reaches two threads past its nut. Each bolt's
+hole runs on through the print, so a longer bolt still fits.
 `python -m starterbot_sideplates.bom` writes this table from the export.
 
 ## How the CAD is made
@@ -76,10 +80,12 @@ Each M4 bolt is the shortest goBILDA length that reaches the far side of its nut
 - **The parts:** `onshape_build` writes the battery side's features, each sketch anchored to the
   robot's own edges and faces. `onshape_rewrite` rewrites features in place by their ids, and
   names each part. The hand hold's fillet and the mirror to the other side were made in Onshape's
-  GUI; the module's docstring names them.
+  GUI; the module's docstring names them. `onshape_upper` rebuilds the upper standoff on the
+  top post.
 - **The files:** `onshape_export` exports the parts into `build/export/`, and `onshape_render`
   renders the named version into `docs/renders/`. Both need the `onshape` dependency group and a
-  signed-in agent browser.
+  signed-in agent browser. `interference` checks each exported part against the simplified
+  robot's solids.
 
 ## Checks
 

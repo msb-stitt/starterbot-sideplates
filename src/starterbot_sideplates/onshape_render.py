@@ -21,7 +21,7 @@ from stickbot import onshape_session as osn
 log = logging.getLogger("starterbot_sideplates.onshape_render")
 
 OUT = Path("docs/renders")
-VERSION = "7a192937672a341f4dc187d8"  # "Side plates, standoffs, sign holders and hex shafts"
+VERSION = "5f79580cd32fca4574a46b74"  # "Upper standoffs on the top posts"
 # Rows of Onshape's 3 × 4 view matrix.
 ISO = "0.7071,0.7071,0,0,-0.4082,0.4082,0.8165,0,0.5774,-0.5774,0.5774,0"
 FROM_PLUS_X = "0,1,0,0,0,0,1,0,1,0,0,0"
@@ -31,7 +31,7 @@ RENDERS = [
     ("assembly-iso.png", None, ISO),
     ("assembly-battery-side.png", None, FROM_PLUS_X),
     ("battery-side-plate.png", "JKD", FROM_PLUS_X),
-    ("other-side-plate.png", "J6D", FROM_MINUS_X),
+    ("other-side-plate.png", "RGBD", FROM_MINUS_X),
     ("sign-holder.png", "JXD", ISO),
     ("upper-rail-to-the-rear-upright.png", "JUD", ISO),
 ]

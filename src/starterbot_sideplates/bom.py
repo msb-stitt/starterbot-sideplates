@@ -2,12 +2,12 @@
 
     python -m starterbot_sideplates.bom
 
-**Status: controlling**, written 2026-12-01. Each M4 bolt is the shortest of goBILDA's lengths
-that reaches the far side of its nut's pocket, so a nut of any thickness the pocket takes,
-goBILDA's `2811-0004-0007` or the nylon-insert `2812-0004-0007`, is fully on the bolt. The holes
-are counted from each plate's DXF, and a hole is the sign holder's when it lies within the
-holder's box, a standoff's otherwise. A standoff's hole takes a bolt from the plate and one from
-the robot.
+**Status: controlling**, written 2026-12-01, the two threads past the nut 2026-12-02. Each M4
+bolt is the shortest of goBILDA's lengths that reaches `PAST` beyond its nut, goBILDA's
+nylon-insert `2812-0004-0007`, the nut pulled against the near side of its pocket. The holes are
+counted from each plate's DXF: a hole is the sign holder's when it lies within the holder's box,
+the upper standoff's when within that standoff's, and a lower or corner standoff's otherwise. A
+standoff's hole takes a bolt from the plate and one from the robot.
 """
 
 from __future__ import annotations
@@ -27,8 +27,10 @@ LENGTHS = [5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 25]  # mm
 LONGEST = 25.0  # mm, the Developer's limit
 WASHER = 1.0  # mm, 2801-0004-0008 in goBILDA's STEP
 NUT_IN = 3.0  # mm of plastic between a standoff's end and its nut's slot, onshape_build.NUT_IN
-POCKET = 5.0  # mm, each nut's slot or pocket along the bolt, onshape_build.NUT_THICK
+NUT = 4.87  # mm, 2812-0004-0007 along the bolt in goBILDA's STEP
+PAST = 1.4  # mm, two threads of M4 × 0.7 beyond the nut, the Developer's words of 2026-12-02
 WALL = 2.5  # mm, each U-channel wall a standoff bolts to, read from Onshape 2026-12-01
+GAP = 0.5  # mm, the upper standoff's plug off the post's inner leg, onshape_upper.GAP_IN
 HOLDER_BACK_POCKET = 5.0  # mm, the holder's nut pockets cut from its back face
 M4_RADIUS = 2.15  # mm, onshape_build.M4_HOLE / 2
 SHAFT_RADIUS = 0.201 * 25.4 / 2  # mm, the hex shafts' bolt holes, a 10-32 clearance
@@ -57,7 +59,7 @@ class Joint:
 
 def joints(report: dict, plate_t: float, holder_t: float) -> tuple[list[Joint], int]:
     """The M4 joints and the count of 10-32 bolts, from the plates' DXFs."""
-    holder_holes = standoff_holes = shaft_holes = 0
+    holder_holes = standoff_holes = upper_holes = shaft_holes = 0
     for pid, part in report["parts"].items():
         if "dxf" not in part:
             continue
@@ -66,6 +68,11 @@ def joints(report: dict, plate_t: float, holder_t: float) -> tuple[list[Joint], 
             p for p in report["parts"].values() if p["name"] == f"{side}-side sign holder"
         )
         hb = holder["box_mm"]
+        ub = next(
+            p["box_mm"]
+            for p in report["parts"].values()
+            if p["name"] == f"{side}-side upper rail to the rear upright"
+        )
         name = next(f["file"] for f in part["files"] if f["file"].endswith(".dxf"))
         loops = plate_dxf.read(EXPORT / name, "CUT")
         b = part["box_mm"]
@@ -82,18 +89,29 @@ def joints(report: dict, plate_t: float, holder_t: float) -> tuple[list[Joint], 
                 raise ValueError(f"{pid}: a hole of radius {s.radius} mm")
             elif hb[2] <= y <= hb[3] and hb[4] <= z <= hb[5]:
                 holder_holes += 1
+            elif ub[2] <= y <= ub[3] and ub[4] <= z <= ub[5]:
+                upper_holes += 1
             else:
                 standoff_holes += 1
+    nut = NUT + PAST
+    holder_nut = holder_t - HOLDER_BACK_POCKET + nut
     found = [
         Joint(
             "a standoff to its plate",
-            WASHER + plate_t + NUT_IN + POCKET,
+            WASHER + plate_t + NUT_IN + nut,
+            standoff_holes + upper_holes,
+        ),
+        Joint(
+            "a lower or corner standoff to the robot's U-channel",
+            WASHER + WALL + NUT_IN + nut,
             standoff_holes,
         ),
         Joint(
-            "a standoff to the robot's U-channel", WASHER + WALL + NUT_IN + POCKET, standoff_holes
+            "an upper standoff's plug to its top post's inner leg",
+            WASHER + WALL + GAP + NUT_IN + nut,
+            upper_holes,
         ),
-        Joint("a sign holder to its plate", WASHER + plate_t + holder_t, holder_holes),
+        Joint("a sign holder to its plate", WASHER + plate_t + holder_nut, holder_holes),
     ]
     return found, shaft_holes
 
@@ -115,7 +133,7 @@ def table(report: dict) -> str:
         size = " × ".join(mm(abs(b[i + 1] - b[i])) for i in (0, 2, 4))
         kind = "1/4 in clear polycarbonate, CNC" if "dxf" in p else "PLA, printed"
         rows.append(f"| 1 | {p['name']}, {size} mm | {kind} |")
-    span = parts["JKD"]["box_mm"][0] - parts["J6D"]["box_mm"][1]
+    span = parts["JKD"]["box_mm"][0] - parts["RGBD"]["box_mm"][1]
     rows.append(
         f"| 2 | hex shaft, {mm(span)} mm long | 1/2 in hex stock, tapped 10-32 at each end, "
         "at least 1/2 in deep |"
@@ -131,7 +149,9 @@ def table(report: dict) -> str:
         )
     total = sum(j.count for j in js)
     rows.append(f"| {total} | M4 washer, one under each M4 head | goBILDA `2801-0004-0008` |")
-    rows.append(f"| {total} | M4 hex nut, captured in the print | goBILDA `2811-0004-0007` |")
+    rows.append(
+        f"| {total} | M4 nylon-insert nut, captured in the print | goBILDA `2812-0004-0007` |"
+    )
     rows.append(f"| {shafts} | 10-32 × 5/8 in hex cap bolt, through a plate into a shaft | |")
     return "\n".join(rows) + "\n"
 
